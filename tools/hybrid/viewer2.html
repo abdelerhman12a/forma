@@ -3,18 +3,18 @@
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
-const q=new URLSearchParams(location.search),W=+q.get('w')||1920,H=+q.get('h')||1080,dir=q.get('dir')||'parts';
+const q=new URLSearchParams(location.search),K=q.get('kiosk'),W=+q.get('w')||1920,H=+q.get('h')||1080,dir=q.get('dir')||'parts';
 const r=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.setSize(W,H);r.setPixelRatio(1);
 r.shadowMap.enabled=true;r.shadowMap.type=THREE.PCFSoftShadowMap;r.toneMapping=THREE.ACESFilmicToneMapping;r.toneMappingExposure=+q.get('exp')||0.9;
 document.body.appendChild(r.domElement);
-const s=new THREE.Scene();s.background=new THREE.Color(0x202228);
-s.environment=new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(),0.04).texture;s.environmentIntensity=0.35;
+const s=new THREE.Scene();s.background=new THREE.Color(K?0xbfc5cf:0x202228);
+s.environment=new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(),0.04).texture;s.environmentIntensity=K?0.7:0.35;
 const cam=new THREE.PerspectiveCamera(60,W/H,0.1,100);
 const [cx,cy,cz]=(q.get('cam')||'5,1.7,4.2').split(',').map(Number),[tx,ty,tz]=(q.get('look')||'-1,1.5,-4').split(',').map(Number);
 cam.position.set(cx,cy,cz);cam.lookAt(tx,ty,tz);
 const tl=new THREE.TextureLoader();
 function pbr(name,rep,srgb=true){const mk=(f,c)=>{const t=tl.load(`tex/${name}_1K-JPG_${f}.jpg`);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rep,rep);t.anisotropy=8;if(c)t.colorSpace=THREE.SRGBColorSpace;return t};return{map:mk('Color',true),normalMap:mk('NormalGL'),roughnessMap:mk('Roughness')}}
-const M={floor:{...pbr('Concrete034',0.3),keepColor:true},wood:pbr('WoodFloor051',1.2),wall:{...pbr('Concrete034',0.4),keepColor:true},backwall:{...pbr('Concrete034',0.4),keepColor:true},counter:{}};
+const M={floor:{...pbr('Concrete034',K?0.15:0.3),keepColor:true},wood:pbr('WoodFloor051',1.2),wall:{...pbr('Concrete034',0.4),keepColor:true},platform:{rough:.5},brand:{rough:.45},screen:{rough:.1},backwall:{...pbr('Concrete034',0.4),keepColor:true},counter:{}};
 const fab=pbr('Fabric030',1.5);
 const apply=m=>{let c=M[m.name];
  if(m.name.startsWith('shirt_')){m.normalMap=fab.normalMap;m.roughnessMap=fab.roughnessMap;m.roughness=1;m.needsUpdate=true;return}
@@ -23,7 +23,8 @@ const apply=m=>{let c=M[m.name];
 const names=await (await fetch(`${dir}/manifest.json`)).json(),ld=new GLTFLoader();
 await Promise.all(names.map(n=>new Promise(res=>ld.load(`${dir}/${n}.glb`,g=>{g.scene.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;apply(o.material)}});s.add(g.scene);res()}))));
 // lights: row of ceiling spots + soft fill
-for(const [x,z] of [[-3,-3],[0,-3],[3,-3],[-3,1],[0,1],[3,1]]){const L=new THREE.SpotLight(0xfff0dc,60,14,1.1,.6);L.position.set(x,3.4,z);L.target.position.set(x*0.6,1.2,-4.4);if(z==-3&&x==0){L.castShadow=true;L.shadow.mapSize.set(2048,2048)}s.add(L,L.target)}
+const SP=K?[[-2,-1],[0,-1],[2,-1],[-2,1],[2,1],[0,1.5]]:[[-3,-3],[0,-3],[3,-3],[-3,1],[0,1],[3,1]];
+for(const [x,z] of SP){const L=new THREE.SpotLight(0xfff0dc,K?45:60,14,1.1,.8);L.position.set(x,K?4.2:3.4,z);L.target.position.set(K?x*0.5:x*0.6,1.0,K?z*0.5-0.5:-4.4);if(x==0&&z==-1||x==0&&z==-3){L.castShadow=true;L.shadow.mapSize.set(2048,2048)}s.add(L,L.target)}
 s.add(new THREE.HemisphereLight(0xffffff,0x444455,0.5));
 await new Promise(r=>setTimeout(r,1500));r.render(s,cam);document.title='done';
 </script>
