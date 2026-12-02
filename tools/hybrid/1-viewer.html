@@ -1,0 +1,30 @@
+<!doctype html>
+<!-- Forma hybrid viewer: forma GLB (geometry) + three.js (PBR textures, lights, shadows). Y-up GLB (forma_yup). -->
+<body style="margin:0;background:#111"><script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+const q=new URLSearchParams(location.search), W=+q.get('w')||1920, H=+q.get('h')||1080, file=q.get('glb')||'scene.glb';
+const r=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.setSize(W,H);r.setPixelRatio(1);
+r.shadowMap.enabled=true;r.shadowMap.type=THREE.PCFSoftShadowMap;r.toneMapping=THREE.ACESFilmicToneMapping;r.toneMappingExposure=1.1;
+document.body.appendChild(r.domElement);
+const s=new THREE.Scene();s.background=new THREE.Color(0x15151a);
+s.environment=new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(),0.04).texture;
+const cam=new THREE.PerspectiveCamera(50,W/H,0.1,100);
+const [cx,cy,cz]=(q.get('cam')||'4.5,2.4,7.5').split(',').map(Number),[tx,ty,tz]=(q.get('look')||'-1,1,-2').split(',').map(Number);
+cam.position.set(cx,cy,cz);cam.lookAt(tx,ty,tz);
+// procedural textures keyed by forma material name (edit freely)
+function tex(draw,rep=1){const c=document.createElement('canvas');c.width=c.height=1024;draw(c.getContext('2d'));const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rep,rep);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t}
+const T={
+ floor:{map:tex(g=>{for(let i=0;i<8;i++)for(let j=0;j<8;j++){g.fillStyle=(i+j)%2?'#e6e6ea':'#c2c3cb';g.fillRect(i*128,j*128,128,128)}},0.5),rough:.2},
+ redshirt:{map:tex(g=>{g.fillStyle='#c80f1a';g.fillRect(0,0,1024,1024);for(let y=0;y<1024;y+=6){g.fillStyle='rgba(0,0,0,.10)';g.fillRect(0,y,1024,3)}},1),rough:.85},
+ wall:{rough:.9},podium:{rough:.2},counter:{rough:.35}
+};
+new GLTFLoader().load(file,gl=>{gl.scene.traverse(o=>{if(!o.isMesh)return;o.castShadow=o.receiveShadow=true;const m=o.material,c=T[m.name];
+ if(c){if(c.map){m.map=c.map;m.color.set(0xffffff)}if(c.rough!=null)m.roughness=c.rough;m.needsUpdate=true}});
+ s.add(gl.scene);
+ const L=new THREE.SpotLight(0xfff2dd,350,30,1.0,.5);L.position.set(0,5.5,0);L.target.position.set(-1,1,-2);L.castShadow=true;L.shadow.mapSize.set(2048,2048);s.add(L,L.target);
+ s.add(new THREE.AmbientLight(0xffffff,.25));
+ r.render(s,cam);document.title='done'});
+</script>
